@@ -1,11 +1,14 @@
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/PageSkeleton";
 import { ProjectsView } from "@/components/ProjectsView";
-import { getProjects } from "@/lib/data";
+import { getClientOptions, getProjects } from "@/lib/data";
 
 async function ProjectsContent() {
-  const projects = await getProjects();
-  return <ProjectsView initialProjects={projects} />;
+  const [projects, clients] = await Promise.all([
+    getProjects(),
+    getClientOptions(),
+  ]);
+  return <ProjectsView projects={projects} clients={clients} />;
 }
 
 export default function ProjectsPage() {

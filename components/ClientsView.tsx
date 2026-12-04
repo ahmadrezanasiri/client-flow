@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Mail, Plus, Search } from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
+import { Mail, Plus, Search, Trash2 } from "lucide-react";
+import { deleteClient } from "@/app/actions";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Client, ClientStatus } from "@/lib/types";
 import { AddClientModal } from "./AddClientModal";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { StatusBadge } from "./StatusBadge";
 
 const STATUS_FILTERS: Array<"All" | ClientStatus> = [
@@ -24,14 +26,16 @@ function getInitials(name: string): string {
 }
 
 interface ClientsViewProps {
-  initialClients: Client[];
+  clients: Client[];
 }
 
-export function ClientsView({ initialClients }: ClientsViewProps) {
-  const [clients, setClients] = useState<Client[]>(initialClients);
+export function ClientsView({ clients }: ClientsViewProps) {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | ClientStatus>("All");
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, startDelete] = useTransition();
 
   const filteredClients = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -49,9 +53,33 @@ export function ClientsView({ initialClients }: ClientsViewProps) {
     });
   }, [clients, query, statusFilter]);
 
-  function handleAddClient(newClient: Client) {
-    setClients((prev) => [newClient, ...prev]);
+  function requestDelete(client: Client) {
+    setDeleteError(null);
+    setDeleteTarget(client);
   }
+
+  function cancelDelete() {
+    setDeleteTarget(null);
+    setDeleteError(null);
+  }
+
+  function confirmDelete() {
+    if (!deleteTarget) return;
+    const id = deleteTarget.id;
+    setDeleteError(null);
+
+    startDelete(async () => {
+      const result = await deleteClient(id);
+      if (!result.ok) {
+        setDeleteError(result.error);
+        return;
+      }
+      setDeleteTarget(null);
+    });
+  }
+
+  const deleteButtonClass =
+    "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-zinc-400 transition-colors hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:text-zinc-500 dark:hover:text-rose-400";
 
   return (
     <div className="space-y-6">
@@ -61,7 +89,7 @@ export function ClientsView({ initialClients }: ClientsViewProps) {
             Client Directory
           </h2>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            {clients.length} total accounts Â·{" "}
+            {clients.length} total accounts ·{" "}
             {clients.filter((c) => c.status === "Active").length} active retainers
           </p>
         </div>
@@ -129,7 +157,6 @@ export function ClientsView({ initialClients }: ClientsViewProps) {
           </div>
         ) : (
           <>
-            {/* Mobile cards */}
             <div className="divide-y divide-zinc-200 md:hidden dark:divide-zinc-800">
               {filteredClients.map((client) => (
                 <div key={client.id} className="space-y-3 p-4">
@@ -143,11 +170,21 @@ export function ClientsView({ initialClients }: ClientsViewProps) {
                           {client.company}
                         </p>
                         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                          {client.name} Â· {client.industry}
+                          {client.name} · {client.industry}
                         </p>
                       </div>
                     </div>
-                    <StatusBadge status={client.status} />
+                    <div className="flex items-center gap-1">
+                      <StatusBadge status={client.status} />
+                      <button
+                        type="button"
+                        onClick={() => requestDelete(client)}
+                        className={deleteButtonClass}
+                        aria-label={`Delete ${client.company}`}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
@@ -165,7 +202,6 @@ export function ClientsView({ initialClients }: ClientsViewProps) {
               ))}
             </div>
 
-            {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -177,6 +213,9 @@ export function ClientsView({ initialClients }: ClientsViewProps) {
                     <th className="px-5 py-3">Total Billed</th>
                     <th className="px-5 py-3">Joined</th>
                     <th className="px-5 py-3 text-right">Status</th>
+                    <th className="w-14 px-3 py-3">
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -218,6 +257,16 @@ export function ClientsView({ initialClients }: ClientsViewProps) {
                       <td className="px-5 py-3.5 text-right">
                         <StatusBadge status={client.status} />
                       </td>
+                      <td className="px-3 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => requestDelete(client)}
+                          className={deleteButtonClass}
+                          aria-label={`Delete ${client.company}`}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -227,10 +276,21 @@ export function ClientsView({ initialClients }: ClientsViewProps) {
         )}
       </div>
 
-      <AddClientModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onAdd={handleAddClient}
+      <AddClientModal open={modalOpen} onClose={() => setModalOpen(false)} />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete client?"
+        description={
+          deleteTarget
+            ? `${deleteTarget.company} and all of its projects will be permanently removed. This cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete Client"
+        pending={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onCancel={cancelDelete}
       />
     </div>
   );

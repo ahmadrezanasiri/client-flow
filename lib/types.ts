@@ -28,3 +28,30 @@ export interface Project {
   status: ProjectStatus;
   invoiceStatus: InvoiceStatus;
 }
+
+export interface ClientOption {
+  id: string;
+  company: string;
+}
+
+export interface CreateClientInput {
+  name: string;
+  company: string;
+  email: string;
+  industry: string;
+  status: ClientStatus;
+  totalBilled: number;
+}
+
+export interface CreateProjectInput {
+  title: string;
+  category: string;
+  clientId: string;
+  deadline: string;
+  budget: number;
+  status: ProjectStatus;
+}
+
+export type ActionResult<T = null> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; fieldErrors?: Record<string, string> };

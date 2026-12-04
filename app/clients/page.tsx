@@ -5,7 +5,7 @@ import { getClients } from "@/lib/data";
 
 async function ClientsContent() {
   const clients = await getClients();
-  return <ClientsView initialClients={clients} />;
+  return <ClientsView clients={clients} />;
 }
 
 export default function ClientsPage() {

@@ -1,39 +1,20 @@
+import { cacheTag } from "next/cache";
 import { prisma } from "./prisma";
-import type {
-  ClientStatus as DbClientStatus,
-  InvoiceStatus as DbInvoiceStatus,
-  ProjectStatus as DbProjectStatus,
-} from "../generated/prisma/client";
-import type {
-  Client,
-  ClientStatus,
-  InvoiceStatus,
-  Project,
-  ProjectStatus,
-} from "./types";
-
-const CLIENT_STATUS: Record<DbClientStatus, ClientStatus> = {
-  ACTIVE: "Active",
-  ONBOARDING: "Onboarding",
-  PAUSED: "Paused",
-};
-
-const PROJECT_STATUS: Record<DbProjectStatus, ProjectStatus> = {
-  PENDING: "Pending",
-  IN_PROGRESS: "In Progress",
-  COMPLETED: "Completed",
-};
-
-const INVOICE_STATUS: Record<DbInvoiceStatus, InvoiceStatus> = {
-  PENDING: "Pending",
-  PAID: "Paid",
-};
+import {
+  CLIENT_STATUS_FROM_DB,
+  INVOICE_STATUS_FROM_DB,
+  PROJECT_STATUS_FROM_DB,
+} from "./status";
+import type { Client, ClientOption, Project } from "./types";
 
 function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
 export async function getClients(): Promise<Client[]> {
+  "use cache";
+  cacheTag("clients", "projects");
+
   const rows = await prisma.client.findMany({
     orderBy: [{ createdAt: "desc" }, { company: "asc" }],
     include: {
@@ -49,14 +30,27 @@ export async function getClients(): Promise<Client[]> {
     company: row.company,
     email: row.email,
     industry: row.industry,
-    status: CLIENT_STATUS[row.status],
+    status: CLIENT_STATUS_FROM_DB[row.status],
     activeProjects: row._count.projects,
     totalBilled: row.totalBilled,
     joinedDate: toIsoDate(row.createdAt),
   }));
 }
 
+export async function getClientOptions(): Promise<ClientOption[]> {
+  "use cache";
+  cacheTag("clients");
+
+  return prisma.client.findMany({
+    select: { id: true, company: true },
+    orderBy: { company: "asc" },
+  });
+}
+
 export async function getProjects(limit?: number): Promise<Project[]> {
+  "use cache";
+  cacheTag("projects", "clients");
+
   const rows = await prisma.project.findMany({
     orderBy: [{ updatedAt: "desc" }, { title: "asc" }],
     take: limit,
@@ -72,12 +66,15 @@ export async function getProjects(limit?: number): Promise<Project[]> {
     deadline: toIsoDate(row.deadline),
     budget: row.budget,
     progress: row.progress,
-    status: PROJECT_STATUS[row.status],
-    invoiceStatus: INVOICE_STATUS[row.invoiceStatus],
+    status: PROJECT_STATUS_FROM_DB[row.status],
+    invoiceStatus: INVOICE_STATUS_FROM_DB[row.invoiceStatus],
   }));
 }
 
 export async function getDashboardStats() {
+  "use cache";
+  cacheTag("clients", "projects");
+
   const [
     revenue,
     totalClients,

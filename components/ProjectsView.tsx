@@ -1,9 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Columns3, LayoutGrid, Search } from "lucide-react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { Columns3, LayoutGrid, Plus, Search } from "lucide-react";
+import { deleteProject, updateProjectStatus } from "@/app/actions";
 import { formatCurrency } from "@/lib/format";
-import type { Project, ProjectStatus } from "@/lib/types";
+import { progressForStatus } from "@/lib/project-progress";
+import type { ClientOption, Project, ProjectStatus } from "@/lib/types";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { NewProjectModal } from "./NewProjectModal";
 import { ProjectCard } from "./ProjectCard";
 
 type ViewMode = "kanban" | "grid";
@@ -25,14 +29,36 @@ const STATUS_FILTERS: Array<"All" | ProjectStatus> = [
 ];
 
 interface ProjectsViewProps {
-  initialProjects: Project[];
+  projects: Project[];
+  clients: ClientOption[];
 }
 
-export function ProjectsView({ initialProjects }: ProjectsViewProps) {
-  const [projects, setProjects] = useState<Project[]>(initialProjects);
+export function ProjectsView({
+  projects: serverProjects,
+  clients,
+}: ProjectsViewProps) {
+  const [projects, applyStatusChange] = useOptimistic(
+    serverProjects,
+    (state, update: { id: string; status: ProjectStatus }) =>
+      state.map((project) =>
+        project.id === update.id
+          ? {
+              ...project,
+              status: update.status,
+              progress: progressForStatus(project.progress, update.status),
+            }
+          : project
+      )
+  );
   const [viewMode, setViewMode] = useState<ViewMode>("kanban");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | ProjectStatus>("All");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [, startStatusChange] = useTransition();
+  const [deleting, startDelete] = useTransition();
 
   const filteredProjects = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -57,25 +83,40 @@ export function ProjectsView({ initialProjects }: ProjectsViewProps) {
   );
 
   function handleStatusChange(projectId: string, nextStatus: ProjectStatus) {
-    setProjects((prev) =>
-      prev.map((project) => {
-        if (project.id !== projectId) return project;
-        const nextProgress =
-          nextStatus === "Completed"
-            ? 100
-            : nextStatus === "Pending"
-              ? Math.min(project.progress, 25)
-              : project.progress === 100
-                ? 65
-                : Math.max(project.progress, 35);
-        return {
-          ...project,
-          status: nextStatus,
-          progress: nextProgress,
-        };
-      })
-    );
+    setActionError(null);
+    startStatusChange(async () => {
+      applyStatusChange({ id: projectId, status: nextStatus });
+      const result = await updateProjectStatus(projectId, nextStatus);
+      if (!result.ok) setActionError(result.error);
+    });
   }
+
+  function requestDelete(project: Project) {
+    setDeleteError(null);
+    setDeleteTarget(project);
+  }
+
+  function cancelDelete() {
+    setDeleteTarget(null);
+    setDeleteError(null);
+  }
+
+  function confirmDelete() {
+    if (!deleteTarget) return;
+    const id = deleteTarget.id;
+    setDeleteError(null);
+
+    startDelete(async () => {
+      const result = await deleteProject(id);
+      if (!result.ok) {
+        setDeleteError(result.error);
+        return;
+      }
+      setDeleteTarget(null);
+    });
+  }
+
+  const hasClients = clients.length > 0;
 
   return (
     <div className="space-y-6">
@@ -85,7 +126,7 @@ export function ProjectsView({ initialProjects }: ProjectsViewProps) {
             Projects
           </h2>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            {filteredProjects.length} projects shown Â·{" "}
+            {filteredProjects.length} projects shown ·{" "}
             <span className="font-mono font-medium text-zinc-800 dark:text-zinc-200">
               {formatCurrency(totalBudget)}
             </span>{" "}
@@ -93,37 +134,66 @@ export function ProjectsView({ initialProjects }: ProjectsViewProps) {
           </p>
         </div>
 
-        <div
-          className="inline-flex self-start rounded-lg border border-zinc-200 bg-white p-1 sm:self-auto dark:border-zinc-800 dark:bg-zinc-900/70"
-          role="group"
-          aria-label="Project view layout"
-        >
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            className="inline-flex rounded-lg border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900/70"
+            role="group"
+            aria-label="Project view layout"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode("kanban")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                viewMode === "kanban"
+                  ? "bg-zinc-950 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950"
+                  : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+              }`}
+            >
+              <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Kanban</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                viewMode === "grid"
+                  ? "bg-zinc-950 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950"
+                  : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Grid</span>
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => setViewMode("kanban")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              viewMode === "kanban"
-                ? "bg-zinc-950 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950"
-                : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
-            }`}
+            onClick={() => setModalOpen(true)}
+            disabled={!hasClients}
+            title={hasClients ? undefined : "Add a client before creating projects"}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-950 px-4 py-2 text-xs font-medium text-zinc-50 transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
           >
-            <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Kanban</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("grid")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              viewMode === "grid"
-                ? "bg-zinc-950 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950"
-                : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
-            }`}
-          >
-            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Grid</span>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>New Project</span>
           </button>
         </div>
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400"
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="underline underline-offset-2"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-sm">
@@ -215,6 +285,7 @@ export function ProjectsView({ initialProjects }: ProjectsViewProps) {
                         key={project.id}
                         project={project}
                         onStatusChange={handleStatusChange}
+                        onDelete={requestDelete}
                       />
                     ))
                   )}
@@ -239,10 +310,32 @@ export function ProjectsView({ initialProjects }: ProjectsViewProps) {
               key={project.id}
               project={project}
               onStatusChange={handleStatusChange}
+              onDelete={requestDelete}
             />
           ))}
         </div>
       )}
+
+      <NewProjectModal
+        open={modalOpen}
+        clients={clients}
+        onClose={() => setModalOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete project?"
+        description={
+          deleteTarget
+            ? `"${deleteTarget.title}" will be permanently removed. This cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete Project"
+        pending={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onCancel={cancelDelete}
+      />
     </div>
   );
 }
