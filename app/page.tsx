@@ -1,69 +1,109 @@
-import Image from "next/image";
+import Link from "next/link";
+import {
+  DollarSign,
+  FileClock,
+  FolderKanban,
+  Plus,
+  Users,
+} from "lucide-react";
+import { KpiCard } from "@/components/KpiCard";
+import { RecentProjectsTable } from "@/components/RecentProjectsTable";
+import {
+  INITIAL_CLIENTS,
+  INITIAL_PROJECTS,
+  formatCurrency,
+} from "@/lib/mock-data";
 
-export default function Home() {
+export default function DashboardPage() {
+  const totalRevenue = INITIAL_CLIENTS.reduce(
+    (sum, client) => sum + client.totalBilled,
+    0
+  );
+  const activeProjectsCount = INITIAL_PROJECTS.filter(
+    (project) => project.status === "In Progress"
+  ).length;
+  const pendingInvoices = INITIAL_PROJECTS.filter(
+    (project) => project.invoicePending
+  );
+  const pendingInvoicesAmount = pendingInvoices.reduce(
+    (sum, project) => sum + Math.round(project.budget * 0.4),
+    0
+  );
+  const activeClientsCount = INITIAL_CLIENTS.filter(
+    (client) => client.status === "Active"
+  ).length;
+
+  const recentProjects = INITIAL_PROJECTS.slice(0, 6);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-zinc-950 sm:text-2xl dark:text-zinc-50">
+            Overview
+          </h2>
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+            Real-time snapshot of client retainers, project velocity, and billing.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/projects"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Projects Board</span>
+          </Link>
+          <Link
+            href="/clients"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-950 px-3.5 py-2 text-xs font-medium text-zinc-50 transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
           >
-            Documentation
-          </a>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Manage Clients</span>
+          </Link>
         </div>
-      </main>
+      </div>
+
+      <section
+        aria-label="Key performance indicators"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        <KpiCard
+          title="Total Revenue"
+          value={formatCurrency(totalRevenue)}
+          delta="+14.2%"
+          deltaLabel="vs last quarter"
+          trend="up"
+          icon={DollarSign}
+        />
+        <KpiCard
+          title="Active Projects"
+          value={String(activeProjectsCount)}
+          delta={`${INITIAL_PROJECTS.length} total`}
+          deltaLabel="in pipeline"
+          trend="up"
+          icon={FolderKanban}
+        />
+        <KpiCard
+          title="Pending Invoices"
+          value={formatCurrency(pendingInvoicesAmount)}
+          delta={`${pendingInvoices.length} open`}
+          deltaLabel="awaiting settlement"
+          trend="neutral"
+          icon={FileClock}
+        />
+        <KpiCard
+          title="Total Clients"
+          value={String(INITIAL_CLIENTS.length)}
+          delta={`${activeClientsCount} active`}
+          deltaLabel="retained partners"
+          trend="up"
+          icon={Users}
+        />
+      </section>
+
+      <RecentProjectsTable projects={recentProjects} />
     </div>
   );
 }
