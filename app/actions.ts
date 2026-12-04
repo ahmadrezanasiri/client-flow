@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { initialProgress, progressForStatus } from "@/lib/project-progress";
 import { CLIENT_STATUS_TO_DB, PROJECT_STATUS_TO_DB } from "@/lib/status";
@@ -18,6 +19,15 @@ import {
 } from "@/lib/validation";
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
+const UNAUTHORIZED_ERROR = {
+  ok: false as const,
+  error: "Unauthorized. Please sign in.",
+};
+
+async function isAuthenticated(): Promise<boolean> {
+  const session = await auth();
+  return Boolean(session?.user);
+}
 
 function refreshViews() {
   updateTag("clients");
@@ -42,6 +52,7 @@ function unexpected(error: unknown): { ok: false; error: string } {
 export async function createClient(
   input: CreateClientInput
 ): Promise<ActionResult<{ id: string }>> {
+  if (!(await isAuthenticated())) return UNAUTHORIZED_ERROR;
   const parsed = parseCreateClient(input);
   if (!parsed.ok) return parsed;
 
@@ -68,6 +79,7 @@ export async function createClient(
 }
 
 export async function deleteClient(id: string): Promise<ActionResult> {
+  if (!(await isAuthenticated())) return UNAUTHORIZED_ERROR;
   const parsed = parseId(id);
   if (!parsed.ok) return parsed;
 
@@ -90,6 +102,7 @@ export async function deleteClient(id: string): Promise<ActionResult> {
 export async function createProject(
   input: CreateProjectInput
 ): Promise<ActionResult<{ id: string }>> {
+  if (!(await isAuthenticated())) return UNAUTHORIZED_ERROR;
   const parsed = parseCreateProject(input);
   if (!parsed.ok) return parsed;
   const { clientId, deadline, status, budget, ...rest } = parsed.data;
@@ -145,6 +158,7 @@ export async function updateProjectStatus(
   id: string,
   status: ProjectStatus
 ): Promise<ActionResult> {
+  if (!(await isAuthenticated())) return UNAUTHORIZED_ERROR;
   const parsedId = parseId(id);
   if (!parsedId.ok) return parsedId;
   if (!isProjectStatus(status)) {
@@ -203,6 +217,7 @@ export async function updateProjectStatus(
 }
 
 export async function deleteProject(id: string): Promise<ActionResult> {
+  if (!(await isAuthenticated())) return UNAUTHORIZED_ERROR;
   const parsed = parseId(id);
   if (!parsed.ok) return parsed;
 

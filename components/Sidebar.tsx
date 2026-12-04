@@ -1,14 +1,17 @@
 "use client";
 
+import { useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   FolderKanban,
   LayoutDashboard,
   Layers,
+  LogOut,
   Users,
   X,
 } from "lucide-react";
+import { signOutUser } from "@/app/auth-actions";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -23,6 +26,13 @@ interface SidebarProps {
 
 export function Sidebar({ open, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const [signingOut, startSignOut] = useTransition();
+
+  function handleSignOut() {
+    startSignOut(async () => {
+      await signOutUser();
+    });
+  }
 
   const navContent = (
     <div className="flex h-full flex-col justify-between bg-white px-4 py-5 dark:bg-zinc-950">
@@ -80,19 +90,31 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </nav>
       </div>
 
-      <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/60">
-        <div className="flex items-center justify-between text-xs font-medium text-zinc-900 dark:text-zinc-100">
-          <span>Q4 Agency Capacity</span>
-          <span className="font-mono text-emerald-600 dark:text-emerald-400">
-            84%
-          </span>
+      <div className="space-y-3">
+        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/60">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-900 dark:text-zinc-100">
+            <span>Q4 Agency Capacity</span>
+            <span className="font-mono text-emerald-600 dark:text-emerald-400">
+              84%
+            </span>
+          </div>
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+            <div className="h-full w-[84%] rounded-full bg-zinc-900 dark:bg-zinc-100" />
+          </div>
+          <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+            7 active retainers across 4 verticals
+          </p>
         </div>
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-          <div className="h-full w-[84%] rounded-full bg-zinc-900 dark:bg-zinc-100" />
-        </div>
-        <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-          7 active retainers across 4 verticals
-        </p>
+
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={signingOut}
+          className="flex w-full items-center gap-2.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+        >
+          <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{signingOut ? "Signing out..." : "Sign out"}</span>
+        </button>
       </div>
     </div>
   );
