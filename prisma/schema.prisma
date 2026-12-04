@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ClientStatus {
+  ACTIVE
+  ONBOARDING
+  PAUSED
+}
+
+enum ProjectStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
+}
+
+model Client {
+  id          String       @id @default(cuid())
+  name        String
+  company     String
+  email       String       @unique
+  industry    String
+  status      ClientStatus @default(ACTIVE)
+  totalBilled Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  projects    Project[]
+
+  @@index([status])
+}
+
+model Project {
+  id            String        @id @default(cuid())
+  title         String
+  category      String        @default("General")
+  clientId      String
+  client        Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  deadline      DateTime      @db.Date
+  budget        Int
+  progress      Int           @default(0)
+  status        ProjectStatus @default(PENDING)
+  invoiceStatus InvoiceStatus @default(PENDING)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([clientId])
+  @@index([status])
+}

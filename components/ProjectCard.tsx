@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2, Calendar, Wallet } from "lucide-react";
-import { formatCurrency, formatDate } from "@/lib/mock-data";
+import { formatCurrency, formatDate } from "@/lib/format";
 import type { Project, ProjectStatus } from "@/lib/types";
 import { StatusBadge } from "./StatusBadge";
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { formatCurrency, formatDate } from "@/lib/mock-data";
+import { formatCurrency, formatDate } from "@/lib/format";
 import type { Project } from "@/lib/types";
 import { StatusBadge } from "./StatusBadge";
 
@@ -40,7 +40,7 @@ export function RecentProjectsTable({ projects }: RecentProjectsTableProps) {
                   {project.title}
                 </p>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {project.clientName} · {project.category}
+                  {project.clientName} Â· {project.category}
                 </p>
               </div>
               <StatusBadge status={project.status} />

@@ -2,6 +2,8 @@ export type ProjectStatus = "In Progress" | "Completed" | "Pending";
 
 export type ClientStatus = "Active" | "Onboarding" | "Paused";
 
+export type InvoiceStatus = "Pending" | "Paid";
+
 export interface Client {
   id: string;
   name: string;
@@ -24,5 +26,5 @@ export interface Project {
   budget: number;
   progress: number;
   status: ProjectStatus;
-  invoicePending: boolean;
+  invoiceStatus: InvoiceStatus;
 }

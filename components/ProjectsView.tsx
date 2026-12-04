@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Columns3, LayoutGrid, Search } from "lucide-react";
-import { INITIAL_PROJECTS, formatCurrency } from "@/lib/mock-data";
+import { formatCurrency } from "@/lib/format";
 import type { Project, ProjectStatus } from "@/lib/types";
 import { ProjectCard } from "./ProjectCard";
 
@@ -24,8 +24,12 @@ const STATUS_FILTERS: Array<"All" | ProjectStatus> = [
   "Completed",
 ];
 
-export function ProjectsView() {
-  const [projects, setProjects] = useState<Project[]>(INITIAL_PROJECTS);
+interface ProjectsViewProps {
+  initialProjects: Project[];
+}
+
+export function ProjectsView({ initialProjects }: ProjectsViewProps) {
+  const [projects, setProjects] = useState<Project[]>(initialProjects);
   const [viewMode, setViewMode] = useState<ViewMode>("kanban");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | ProjectStatus>("All");
@@ -81,7 +85,7 @@ export function ProjectsView() {
             Projects
           </h2>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            {filteredProjects.length} projects shown ·{" "}
+            {filteredProjects.length} projects shown Â·{" "}
             <span className="font-mono font-medium text-zinc-800 dark:text-zinc-200">
               {formatCurrency(totalBudget)}
             </span>{" "}

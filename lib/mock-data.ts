@@ -91,7 +91,7 @@ export const INITIAL_PROJECTS: Project[] = [
     budget: 42000,
     progress: 78,
     status: "In Progress",
-    invoicePending: true,
+    invoiceStatus: "Pending",
   },
   {
     id: "pr-2",
@@ -103,7 +103,7 @@ export const INITIAL_PROJECTS: Project[] = [
     budget: 34500,
     progress: 64,
     status: "In Progress",
-    invoicePending: false,
+    invoiceStatus: "Paid",
   },
   {
     id: "pr-3",
@@ -115,7 +115,7 @@ export const INITIAL_PROJECTS: Project[] = [
     budget: 28000,
     progress: 100,
     status: "Completed",
-    invoicePending: false,
+    invoiceStatus: "Paid",
   },
   {
     id: "pr-4",
@@ -127,7 +127,7 @@ export const INITIAL_PROJECTS: Project[] = [
     budget: 19500,
     progress: 15,
     status: "Pending",
-    invoicePending: true,
+    invoiceStatus: "Pending",
   },
   {
     id: "pr-5",
@@ -139,7 +139,7 @@ export const INITIAL_PROJECTS: Project[] = [
     budget: 38400,
     progress: 82,
     status: "In Progress",
-    invoicePending: true,
+    invoiceStatus: "Pending",
   },
   {
     id: "pr-6",
@@ -151,7 +151,7 @@ export const INITIAL_PROJECTS: Project[] = [
     budget: 24500,
     progress: 100,
     status: "Completed",
-    invoicePending: false,
+    invoiceStatus: "Paid",
   },
   {
     id: "pr-7",
@@ -163,7 +163,7 @@ export const INITIAL_PROJECTS: Project[] = [
     budget: 14000,
     progress: 10,
     status: "Pending",
-    invoicePending: true,
+    invoiceStatus: "Pending",
   },
   {
     id: "pr-8",
@@ -175,7 +175,7 @@ export const INITIAL_PROJECTS: Project[] = [
     budget: 27500,
     progress: 100,
     status: "Completed",
-    invoicePending: false,
+    invoiceStatus: "Paid",
   },
   {
     id: "pr-9",
@@ -187,35 +187,6 @@ export const INITIAL_PROJECTS: Project[] = [
     budget: 35000,
     progress: 42,
     status: "In Progress",
-    invoicePending: false,
+    invoiceStatus: "Paid",
   },
 ];
-
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-export function formatDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split("-").map(Number);
-  if (!year || !month || !day) return isoDate;
-  return `${MONTHS[month - 1]} ${day}, ${year}`;
-}

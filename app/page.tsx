@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import {
   DollarSign,
@@ -7,34 +8,63 @@ import {
   Users,
 } from "lucide-react";
 import { KpiCard } from "@/components/KpiCard";
+import { DashboardSkeleton } from "@/components/PageSkeleton";
 import { RecentProjectsTable } from "@/components/RecentProjectsTable";
-import {
-  INITIAL_CLIENTS,
-  INITIAL_PROJECTS,
-  formatCurrency,
-} from "@/lib/mock-data";
+import { getDashboardStats, getProjects } from "@/lib/data";
+import { formatCurrency } from "@/lib/format";
+
+async function DashboardContent() {
+  const [stats, recentProjects] = await Promise.all([
+    getDashboardStats(),
+    getProjects(6),
+  ]);
+
+  return (
+    <>
+      <section
+        aria-label="Key performance indicators"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        <KpiCard
+          title="Total Revenue"
+          value={formatCurrency(stats.totalRevenue)}
+          delta="+14.2%"
+          deltaLabel="vs last quarter"
+          trend="up"
+          icon={DollarSign}
+        />
+        <KpiCard
+          title="Active Projects"
+          value={String(stats.activeProjects)}
+          delta={`${stats.totalProjects} total`}
+          deltaLabel="in pipeline"
+          trend="up"
+          icon={FolderKanban}
+        />
+        <KpiCard
+          title="Pending Invoices"
+          value={formatCurrency(stats.pendingInvoiceAmount)}
+          delta={`${stats.pendingInvoiceCount} open`}
+          deltaLabel="awaiting settlement"
+          trend="neutral"
+          icon={FileClock}
+        />
+        <KpiCard
+          title="Total Clients"
+          value={String(stats.totalClients)}
+          delta={`${stats.activeClients} active`}
+          deltaLabel="retained partners"
+          trend="up"
+          icon={Users}
+        />
+      </section>
+
+      <RecentProjectsTable projects={recentProjects} />
+    </>
+  );
+}
 
 export default function DashboardPage() {
-  const totalRevenue = INITIAL_CLIENTS.reduce(
-    (sum, client) => sum + client.totalBilled,
-    0
-  );
-  const activeProjectsCount = INITIAL_PROJECTS.filter(
-    (project) => project.status === "In Progress"
-  ).length;
-  const pendingInvoices = INITIAL_PROJECTS.filter(
-    (project) => project.invoicePending
-  );
-  const pendingInvoicesAmount = pendingInvoices.reduce(
-    (sum, project) => sum + Math.round(project.budget * 0.4),
-    0
-  );
-  const activeClientsCount = INITIAL_CLIENTS.filter(
-    (client) => client.status === "Active"
-  ).length;
-
-  const recentProjects = INITIAL_PROJECTS.slice(0, 6);
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -65,45 +95,9 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <section
-        aria-label="Key performance indicators"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        <KpiCard
-          title="Total Revenue"
-          value={formatCurrency(totalRevenue)}
-          delta="+14.2%"
-          deltaLabel="vs last quarter"
-          trend="up"
-          icon={DollarSign}
-        />
-        <KpiCard
-          title="Active Projects"
-          value={String(activeProjectsCount)}
-          delta={`${INITIAL_PROJECTS.length} total`}
-          deltaLabel="in pipeline"
-          trend="up"
-          icon={FolderKanban}
-        />
-        <KpiCard
-          title="Pending Invoices"
-          value={formatCurrency(pendingInvoicesAmount)}
-          delta={`${pendingInvoices.length} open`}
-          deltaLabel="awaiting settlement"
-          trend="neutral"
-          icon={FileClock}
-        />
-        <KpiCard
-          title="Total Clients"
-          value={String(INITIAL_CLIENTS.length)}
-          delta={`${activeClientsCount} active`}
-          deltaLabel="retained partners"
-          trend="up"
-          icon={Users}
-        />
-      </section>
-
-      <RecentProjectsTable projects={recentProjects} />
+      <Suspense fallback={<DashboardSkeleton />}>
+        <DashboardContent />
+      </Suspense>
     </div>
   );
 }

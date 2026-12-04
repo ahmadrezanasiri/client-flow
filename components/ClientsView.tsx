@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Mail, Plus, Search } from "lucide-react";
-import { INITIAL_CLIENTS, formatCurrency, formatDate } from "@/lib/mock-data";
+import { formatCurrency, formatDate } from "@/lib/format";
 import type { Client, ClientStatus } from "@/lib/types";
 import { AddClientModal } from "./AddClientModal";
 import { StatusBadge } from "./StatusBadge";
@@ -23,8 +23,12 @@ function getInitials(name: string): string {
     .join("");
 }
 
-export function ClientsView() {
-  const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
+interface ClientsViewProps {
+  initialClients: Client[];
+}
+
+export function ClientsView({ initialClients }: ClientsViewProps) {
+  const [clients, setClients] = useState<Client[]>(initialClients);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | ClientStatus>("All");
   const [modalOpen, setModalOpen] = useState(false);
@@ -57,7 +61,7 @@ export function ClientsView() {
             Client Directory
           </h2>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            {clients.length} total accounts ·{" "}
+            {clients.length} total accounts Â·{" "}
             {clients.filter((c) => c.status === "Active").length} active retainers
           </p>
         </div>
@@ -139,7 +143,7 @@ export function ClientsView() {
                           {client.company}
                         </p>
                         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                          {client.name} · {client.industry}
+                          {client.name} Â· {client.industry}
                         </p>
                       </div>
                     </div>
