@@ -1,31 +1,27 @@
-import { timingSafeEqual } from "node:crypto";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-
-const DEFAULT_ADMIN_EMAIL = "admin@clientflow.dev";
-const DEFAULT_ADMIN_PASSWORD = "admin1234";
-
-function safeCompare(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
-}
+import authConfig from "./auth.config";
+import {
+  DEMO_USER_EMAIL,
+  ensureAdminUser,
+  ensureDemoUser,
+  getAdminCredentials,
+  getDemoPassword,
+} from "./lib/demo";
+import { safeStringEqual, verifyPassword } from "./lib/password";
+import { prisma } from "./lib/prisma";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  trustHost: true,
-  session: { strategy: "jwt" },
-  pages: {
-    signIn: "/login",
-  },
+  ...authConfig,
   providers: [
     Credentials({
+      id: "credentials",
       name: "Credentials",
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      authorize(credentials) {
+      async authorize(credentials) {
         const email =
           typeof credentials?.email === "string"
             ? credentials.email.trim().toLowerCase()
@@ -35,21 +31,63 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         if (!email || !password) return null;
 
-        const adminEmail = (
-          process.env.ADMIN_EMAIL?.trim() || DEFAULT_ADMIN_EMAIL
-        ).toLowerCase();
-        const adminPassword =
-          process.env.ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD;
+        const existingUser = await prisma.user.findUnique({
+          where: { email },
+          select: { id: true, name: true, email: true, passwordHash: true },
+        });
 
-        const emailMatches = safeCompare(email, adminEmail);
-        const passwordMatches = safeCompare(password, adminPassword);
+        if (existingUser?.passwordHash) {
+          if (verifyPassword(password, existingUser.passwordHash)) {
+            return {
+              id: existingUser.id,
+              name: existingUser.name,
+              email: existingUser.email,
+            };
+          }
+          return null;
+        }
 
-        if (!emailMatches || !passwordMatches) return null;
+        const { email: adminEmail, password: adminPassword } =
+          getAdminCredentials();
 
+        if (
+          safeStringEqual(email, adminEmail) &&
+          safeStringEqual(password, adminPassword)
+        ) {
+          const adminUser = await ensureAdminUser();
+          return {
+            id: adminUser.id,
+            name: adminUser.name,
+            email: adminUser.email,
+          };
+        }
+
+        const demoPassword = getDemoPassword();
+        if (
+          safeStringEqual(email, DEMO_USER_EMAIL) &&
+          safeStringEqual(password, demoPassword)
+        ) {
+          const demoUser = await ensureDemoUser();
+          return {
+            id: demoUser.id,
+            name: demoUser.name,
+            email: demoUser.email,
+          };
+        }
+
+        return null;
+      },
+    }),
+    Credentials({
+      id: "demo",
+      name: "Demo Mode",
+      credentials: {},
+      async authorize() {
+        const demoUser = await ensureDemoUser();
         return {
-          id: "admin",
-          name: "Alex Kim",
-          email: adminEmail,
+          id: demoUser.id,
+          name: demoUser.name,
+          email: demoUser.email,
         };
       },
     }),

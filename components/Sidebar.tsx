@@ -11,10 +11,11 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { signOutUser } from "@/app/auth-actions";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/clients", label: "Clients", icon: Users },
   { href: "/projects", label: "Projects", icon: FolderKanban },
 ] as const;
@@ -30,7 +31,14 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
   function handleSignOut() {
     startSignOut(async () => {
-      await signOutUser();
+      try {
+        const result = await signOutUser();
+        if (result && !result.ok) {
+          toast.error(result.error);
+        }
+      } catch {
+        toast.error("Unable to sign out. Please try again.");
+      }
     });
   }
 
@@ -39,7 +47,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       <div>
         <div className="flex items-center justify-between px-2 pb-6">
           <Link
-            href="/"
+            href="/dashboard"
             onClick={onClose}
             className="flex items-center gap-2.5 text-zinc-950 dark:text-zinc-50"
           >
@@ -68,7 +76,11 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         <nav className="space-y-1" aria-label="Main navigation">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const isActive =
-              href === "/" ? pathname === "/" : pathname.startsWith(href);
+              href === "/dashboard"
+                ? pathname === "/" ||
+                  pathname === "/dashboard" ||
+                  pathname.startsWith("/dashboard/")
+                : pathname.startsWith(href);
 
             return (
               <Link
@@ -121,12 +133,12 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
   return (
     <>
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-64 lg:border-r lg:border-zinc-200 dark:lg:border-zinc-800">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-64 lg:border-r lg:border-zinc-200 dark:lg:border-zinc-800 print:hidden">
         {navContent}
       </aside>
 
       {open && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden print:hidden">
           <div
             className="fixed inset-0 bg-zinc-950/60 backdrop-blur-xs"
             onClick={onClose}

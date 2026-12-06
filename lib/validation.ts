@@ -15,6 +15,7 @@ export type Parsed<T> =
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_AMOUNT = 1_000_000_000;
+export const MAX_NOTES_LENGTH = 5000;
 
 function fail(fieldErrors: FieldErrors): Parsed<never> {
   return {
@@ -55,11 +56,13 @@ function checkAmount(
     errors[key] = `${label} must be a whole number`;
     return 0;
   }
-  if (value < min || value > MAX_AMOUNT) {
+  if (value < min) {
     errors[key] =
-      min > 0
-        ? `${label} must be greater than 0`
-        : `${label} must be between 0 and ${MAX_AMOUNT.toLocaleString("en-US")}`;
+      min > 0 ? `${label} must be greater than 0` : `${label} cannot be negative`;
+    return 0;
+  }
+  if (value > MAX_AMOUNT) {
+    errors[key] = `${label} cannot exceed ${MAX_AMOUNT.toLocaleString("en-US")}`;
     return 0;
   }
   return value;
@@ -90,11 +93,17 @@ export function parseCreateClient(input: unknown): Parsed<CreateClientInput> {
   const name = readText(raw.name);
   const company = readText(raw.company);
   const email = readText(raw.email).toLowerCase();
+  const phone = readText(raw.phone);
   const industry = readText(raw.industry) || "Technology";
+  const notes = readText(raw.notes);
 
   checkLength(name, "Contact name", 120, errors, "name", { required: true });
   checkLength(company, "Company", 120, errors, "company", { required: true });
+  checkLength(phone, "Phone", 40, errors, "phone", { required: false });
   checkLength(industry, "Industry", 80, errors, "industry", { required: false });
+  checkLength(notes, "Notes", MAX_NOTES_LENGTH, errors, "notes", {
+    required: false,
+  });
 
   if (!email) errors.email = "Email is required";
   else if (email.length > 160 || !EMAIL_PATTERN.test(email)) {
@@ -120,9 +129,11 @@ export function parseCreateClient(input: unknown): Parsed<CreateClientInput> {
       name,
       company,
       email,
+      ...(phone ? { phone } : {}),
       industry,
       status: raw.status,
       totalBilled,
+      ...(notes ? { notes } : {}),
     },
   };
 }
@@ -142,7 +153,7 @@ export function parseCreateProject(
   checkLength(category, "Category", 80, errors, "category", {
     required: false,
   });
-  if (!clientId) errors.clientId = "Select a client";
+  if (!clientId || clientId.length > 100) errors.clientId = "Select a client";
 
   const parsedDate = DATE_PATTERN.test(deadline)
     ? new Date(`${deadline}T00:00:00Z`)
@@ -168,4 +179,17 @@ export function parseCreateProject(
     ok: true,
     data: { title, category, clientId, deadline, budget, status: raw.status },
   };
+}
+
+export function parseClientNotes(input: unknown): Parsed<string | null> {
+  if (typeof input !== "string") {
+    return fail({ notes: "Notes must be text" });
+  }
+  const normalized = input.trim();
+  if (normalized.length > MAX_NOTES_LENGTH) {
+    return fail({
+      notes: `Notes cannot exceed ${MAX_NOTES_LENGTH.toLocaleString("en-US")} characters`,
+    });
+  }
+  return { ok: true, data: normalized.length > 0 ? normalized : null };
 }

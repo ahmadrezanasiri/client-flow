@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import { toast } from "sonner";
 import { createClient } from "@/app/actions";
-import type { ClientStatus } from "@/lib/types";
+import { CLIENT_STATUSES, type ClientStatus } from "@/lib/types";
 import { Field, FormActions, FormError, inputClassName } from "./FormParts";
 import { Modal } from "./Modal";
 
@@ -15,6 +16,7 @@ const INITIAL_FORM = {
   name: "",
   company: "",
   email: "",
+  phone: "",
   industry: "",
   status: "Active" as ClientStatus,
   totalBilled: "0",
@@ -45,23 +47,33 @@ export function AddClientModal({ open, onClose }: AddClientModalProps) {
     setFieldErrors({});
 
     startTransition(async () => {
-      const result = await createClient({
-        name: form.name,
-        company: form.company,
-        email: form.email,
-        industry: form.industry,
-        status: form.status,
-        totalBilled: form.totalBilled.trim() === "" ? 0 : Number(form.totalBilled),
-      });
+      try {
+        const result = await createClient({
+          name: form.name,
+          company: form.company,
+          email: form.email,
+          phone: form.phone,
+          industry: form.industry,
+          status: form.status,
+          totalBilled:
+            form.totalBilled.trim() === "" ? 0 : Number(form.totalBilled),
+        });
 
-      if (!result.ok) {
-        setError(result.error);
-        setFieldErrors(result.fieldErrors ?? {});
-        return;
+        if (!result.ok) {
+          setError(result.error);
+          setFieldErrors(result.fieldErrors ?? {});
+          toast.error(result.error);
+          return;
+        }
+
+        toast.success(`Added ${form.company.trim() || "client"}`);
+        setForm(INITIAL_FORM);
+        onClose();
+      } catch {
+        const message = "Something went wrong. Please try again.";
+        setError(message);
+        toast.error(message);
       }
-
-      setForm(INITIAL_FORM);
-      onClose();
     });
   }
 
@@ -115,6 +127,19 @@ export function AddClientModal({ open, onClose }: AddClientModalProps) {
             />
           </Field>
 
+          <Field label="Phone" error={fieldErrors.phone}>
+            <input
+              type="tel"
+              value={form.phone}
+              onChange={(e) => update("phone", e.target.value)}
+              placeholder="+1 (415) 555-0142"
+              disabled={pending}
+              className={inputClassName}
+            />
+          </Field>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Industry" error={fieldErrors.industry}>
             <input
               type="text"
@@ -125,9 +150,7 @@ export function AddClientModal({ open, onClose }: AddClientModalProps) {
               className={inputClassName}
             />
           </Field>
-        </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Account Status" error={fieldErrors.status}>
             <select
               value={form.status}
@@ -135,27 +158,29 @@ export function AddClientModal({ open, onClose }: AddClientModalProps) {
               disabled={pending}
               className={inputClassName}
             >
-              <option value="Active">Active</option>
-              <option value="Onboarding">Onboarding</option>
-              <option value="Paused">Paused</option>
+              {CLIENT_STATUSES.map((statusOption) => (
+                <option key={statusOption} value={statusOption}>
+                  {statusOption}
+                </option>
+              ))}
             </select>
           </Field>
-
-          <Field
-            label="Initial Contract Value (USD)"
-            error={fieldErrors.totalBilled}
-          >
-            <input
-              type="number"
-              min="0"
-              step="500"
-              value={form.totalBilled}
-              onChange={(e) => update("totalBilled", e.target.value)}
-              disabled={pending}
-              className={`${inputClassName} font-mono`}
-            />
-          </Field>
         </div>
+
+        <Field
+          label="Initial Contract Value (USD)"
+          error={fieldErrors.totalBilled}
+        >
+          <input
+            type="number"
+            min="0"
+            step="500"
+            value={form.totalBilled}
+            onChange={(e) => update("totalBilled", e.target.value)}
+            disabled={pending}
+            className={`${inputClassName} font-mono`}
+          />
+        </Field>
 
         <FormActions
           pending={pending}

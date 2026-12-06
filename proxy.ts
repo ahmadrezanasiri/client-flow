@@ -1,10 +1,12 @@
+import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
+import authConfig from "@/auth.config";
 
-const PROTECTED_PREFIXES = ["/clients", "/projects"];
+const { auth } = NextAuth(authConfig);
+
+const PROTECTED_PREFIXES = ["/dashboard", "/clients", "/projects", "/invoices"];
 
 function isProtectedPath(pathname: string): boolean {
-  if (pathname === "/") return true;
   return PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
@@ -12,7 +14,7 @@ function isProtectedPath(pathname: string): boolean {
 
 export const proxy = auth((request) => {
   const { pathname } = request.nextUrl;
-  const isAuthenticated = Boolean(request.auth?.user);
+  const isAuthenticated = Boolean(request.auth?.user?.id);
 
   if (pathname.startsWith("/api/auth")) {
     return NextResponse.next();
@@ -20,14 +22,20 @@ export const proxy = auth((request) => {
 
   if (pathname === "/login") {
     if (isAuthenticated) {
-      return NextResponse.redirect(new URL("/", request.nextUrl));
+      return NextResponse.redirect(new URL("/dashboard", request.nextUrl));
     }
     return NextResponse.next();
   }
 
+  if (pathname === "/") {
+    return NextResponse.redirect(
+      new URL(isAuthenticated ? "/dashboard" : "/login", request.nextUrl)
+    );
+  }
+
   if (isProtectedPath(pathname) && !isAuthenticated) {
     const loginUrl = new URL("/login", request.nextUrl);
-    if (pathname !== "/") {
+    if (pathname !== "/dashboard") {
       loginUrl.searchParams.set("callbackUrl", pathname);
     }
     return NextResponse.redirect(loginUrl);

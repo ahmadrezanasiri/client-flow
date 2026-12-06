@@ -1,12 +1,18 @@
 "use client";
 
-import { useMemo, useOptimistic, useState, useTransition } from "react";
-import { Columns3, LayoutGrid, Plus, Search } from "lucide-react";
-import { deleteProject, updateProjectStatus } from "@/app/actions";
+import { useMemo, useState } from "react";
+import { Columns3, LayoutGrid, Plus } from "lucide-react";
+import { useProjectActions } from "@/hooks/useProjectActions";
 import { formatCurrency } from "@/lib/format";
-import { progressForStatus } from "@/lib/project-progress";
-import type { ClientOption, Project, ProjectStatus } from "@/lib/types";
+import {
+  PROJECT_STATUSES,
+  type ClientOption,
+  type Project,
+  type ProjectStatus,
+} from "@/lib/types";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { SearchInput, StatusFilterGroup } from "./FilterControls";
+import { DismissibleAlert } from "./FormParts";
 import { NewProjectModal } from "./NewProjectModal";
 import { ProjectCard } from "./ProjectCard";
 
@@ -21,11 +27,9 @@ const COLUMNS: Array<{
   { status: "Completed", accent: "bg-emerald-500 dark:bg-emerald-400" },
 ];
 
-const STATUS_FILTERS: Array<"All" | ProjectStatus> = [
+const STATUS_FILTERS: ReadonlyArray<"All" | ProjectStatus> = [
   "All",
-  "Pending",
-  "In Progress",
-  "Completed",
+  ...PROJECT_STATUSES,
 ];
 
 interface ProjectsViewProps {
@@ -37,28 +41,18 @@ export function ProjectsView({
   projects: serverProjects,
   clients,
 }: ProjectsViewProps) {
-  const [projects, applyStatusChange] = useOptimistic(
-    serverProjects,
-    (state, update: { id: string; status: ProjectStatus }) =>
-      state.map((project) =>
-        project.id === update.id
-          ? {
-              ...project,
-              status: update.status,
-              progress: progressForStatus(project.progress, update.status),
-            }
-          : project
-      )
-  );
+  const {
+    projects,
+    actionError,
+    clearActionError,
+    handleStatusChange,
+    requestDelete,
+    deleteDialogProps,
+  } = useProjectActions(serverProjects);
   const [viewMode, setViewMode] = useState<ViewMode>("kanban");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | ProjectStatus>("All");
   const [modalOpen, setModalOpen] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [, startStatusChange] = useTransition();
-  const [deleting, startDelete] = useTransition();
 
   const filteredProjects = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -81,40 +75,6 @@ export function ProjectsView({
     () => filteredProjects.reduce((sum, p) => sum + p.budget, 0),
     [filteredProjects]
   );
-
-  function handleStatusChange(projectId: string, nextStatus: ProjectStatus) {
-    setActionError(null);
-    startStatusChange(async () => {
-      applyStatusChange({ id: projectId, status: nextStatus });
-      const result = await updateProjectStatus(projectId, nextStatus);
-      if (!result.ok) setActionError(result.error);
-    });
-  }
-
-  function requestDelete(project: Project) {
-    setDeleteError(null);
-    setDeleteTarget(project);
-  }
-
-  function cancelDelete() {
-    setDeleteTarget(null);
-    setDeleteError(null);
-  }
-
-  function confirmDelete() {
-    if (!deleteTarget) return;
-    const id = deleteTarget.id;
-    setDeleteError(null);
-
-    startDelete(async () => {
-      const result = await deleteProject(id);
-      if (!result.ok) {
-        setDeleteError(result.error);
-        return;
-      }
-      setDeleteTarget(null);
-    });
-  }
 
   const hasClients = clients.length > 0;
 
@@ -179,62 +139,23 @@ export function ProjectsView({
         </div>
       </div>
 
-      {actionError && (
-        <div
-          role="alert"
-          className="flex items-start justify-between gap-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400"
-        >
-          <span>{actionError}</span>
-          <button
-            type="button"
-            onClick={() => setActionError(null)}
-            className="underline underline-offset-2"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      <DismissibleAlert message={actionError} onDismiss={clearActionError} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter projects by title, client, or category..."
-            aria-label="Filter projects"
-            className="w-full rounded-lg border border-zinc-200 bg-white py-2 pr-3 pl-9 text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600"
-          />
-        </div>
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Filter projects by title, client, or category..."
+          ariaLabel="Filter projects"
+        />
 
         {viewMode === "grid" && (
-          <div
-            className="flex flex-wrap items-center gap-1.5"
-            role="group"
-            aria-label="Filter projects by status"
-          >
-            {STATUS_FILTERS.map((filter) => {
-              const active = statusFilter === filter;
-              return (
-                <button
-                  key={filter}
-                  type="button"
-                  onClick={() => setStatusFilter(filter)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                      : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                  }`}
-                >
-                  {filter}
-                </button>
-              );
-            })}
-          </div>
+          <StatusFilterGroup
+            options={STATUS_FILTERS}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            ariaLabel="Filter projects by status"
+          />
         )}
       </div>
 
@@ -322,20 +243,7 @@ export function ProjectsView({
         onClose={() => setModalOpen(false)}
       />
 
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        title="Delete project?"
-        description={
-          deleteTarget
-            ? `"${deleteTarget.title}" will be permanently removed. This cannot be undone.`
-            : ""
-        }
-        confirmLabel="Delete Project"
-        pending={deleting}
-        error={deleteError}
-        onConfirm={confirmDelete}
-        onCancel={cancelDelete}
-      />
+      <ConfirmDialog {...deleteDialogProps} />
     </div>
   );
 }

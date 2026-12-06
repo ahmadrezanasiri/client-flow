@@ -30,15 +30,46 @@ export function Field({ label, error, hint, children }: FieldProps) {
   );
 }
 
-export function FormError({ message }: { message: string | null }) {
+export function FormError({
+  message,
+  className = "",
+}: {
+  message: string | null;
+  className?: string;
+}) {
   if (!message) return null;
   return (
     <p
       role="alert"
-      className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400"
+      className={`rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 ${className}`.trim()}
     >
       {message}
     </p>
+  );
+}
+
+export function DismissibleAlert({
+  message,
+  onDismiss,
+}: {
+  message: string | null;
+  onDismiss: () => void;
+}) {
+  if (!message) return null;
+  return (
+    <div
+      role="alert"
+      className="flex items-start justify-between gap-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400"
+    >
+      <span>{message}</span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="underline underline-offset-2"
+      >
+        Dismiss
+      </button>
+    </div>
   );
 }
 

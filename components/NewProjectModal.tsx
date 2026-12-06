@@ -1,8 +1,13 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import { toast } from "sonner";
 import { createProject } from "@/app/actions";
-import type { ClientOption, ProjectStatus } from "@/lib/types";
+import {
+  PROJECT_STATUSES,
+  type ClientOption,
+  type ProjectStatus,
+} from "@/lib/types";
 import { Field, FormActions, FormError, inputClassName } from "./FormParts";
 import { Modal } from "./Modal";
 
@@ -31,7 +36,9 @@ export function NewProjectModal({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
 
-  const selectedClientId = form.clientId || clients[0]?.id || "";
+  const selectedClientId = clients.some((client) => client.id === form.clientId)
+    ? form.clientId
+    : (clients[0]?.id ?? "");
 
   function update<K extends keyof typeof INITIAL_FORM>(
     key: K,
@@ -52,23 +59,31 @@ export function NewProjectModal({
     setFieldErrors({});
 
     startTransition(async () => {
-      const result = await createProject({
-        title: form.title,
-        category: form.category,
-        clientId: selectedClientId,
-        deadline: form.deadline,
-        budget: form.budget.trim() === "" ? Number.NaN : Number(form.budget),
-        status: form.status,
-      });
+      try {
+        const result = await createProject({
+          title: form.title,
+          category: form.category,
+          clientId: selectedClientId,
+          deadline: form.deadline,
+          budget: form.budget.trim() === "" ? Number.NaN : Number(form.budget),
+          status: form.status,
+        });
 
-      if (!result.ok) {
-        setError(result.error);
-        setFieldErrors(result.fieldErrors ?? {});
-        return;
+        if (!result.ok) {
+          setError(result.error);
+          setFieldErrors(result.fieldErrors ?? {});
+          toast.error(result.error);
+          return;
+        }
+
+        toast.success(`Created project "${form.title.trim()}"`);
+        setForm(INITIAL_FORM);
+        onClose();
+      } catch {
+        const message = "Something went wrong. Please try again.";
+        setError(message);
+        toast.error(message);
       }
-
-      setForm(INITIAL_FORM);
-      onClose();
     });
   }
 
@@ -166,9 +181,11 @@ export function NewProjectModal({
             disabled={pending}
             className={inputClassName}
           >
-            <option value="Pending">Pending</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Completed">Completed</option>
+            {PROJECT_STATUSES.map((statusOption) => (
+              <option key={statusOption} value={statusOption}>
+                {statusOption}
+              </option>
+            ))}
           </select>
         </Field>
 

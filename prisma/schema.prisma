@@ -24,19 +24,37 @@ enum InvoiceStatus {
   PAID
 }
 
-model Client {
-  id          String       @id @default(cuid())
-  name        String
-  company     String
-  email       String       @unique
-  industry    String
-  status      ClientStatus @default(ACTIVE)
-  totalBilled Int          @default(0)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  projects    Project[]
+model User {
+  id           String        @id @default(cuid())
+  name         String?
+  email        String        @unique
+  passwordHash String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  clients      Client[]
+  projects     Project[]
+  activityLogs ActivityLog[]
+}
 
-  @@index([status])
+model Client {
+  id           String        @id @default(cuid())
+  name         String
+  company      String
+  email        String        @unique
+  phone        String?
+  industry     String
+  status       ClientStatus  @default(ACTIVE)
+  totalBilled  Int           @default(0)
+  notes        String?       @db.Text
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  projects     Project[]
+  activityLogs ActivityLog[]
+
+  @@index([userId])
+  @@index([userId, status])
 }
 
 model Project {
@@ -45,6 +63,8 @@ model Project {
   category      String        @default("General")
   clientId      String
   client        Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   deadline      DateTime      @db.Date
   budget        Int
   progress      Int           @default(0)
@@ -53,6 +73,23 @@ model Project {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
+  @@index([userId])
+  @@index([userId, status])
   @@index([clientId])
-  @@index([status])
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  action     String
+  entityType String
+  entityName String
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId   String?
+  client     Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([clientId, createdAt(sort: Desc)])
+  @@index([userId, clientId, createdAt(sort: Desc)])
 }
